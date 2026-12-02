@@ -1,5 +1,6 @@
 package com.ipora.api.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 @Entity
@@ -32,6 +33,11 @@ public class ConfiguracaoPrefeitura {
     private boolean popUpAtivo;
     private boolean popUpApenasUmaVez;
 
+    private String imagemPopUp;
+
+    // Não é usado em nenhum fluxo atual; @JsonIgnore impede que o segredo
+    // vaze em qualquer resposta JSON (GET /api/configuracoes, por exemplo).
+    @JsonIgnore
     private String tokenTwilio;
 
     // ==========================================
@@ -73,6 +79,9 @@ public class ConfiguracaoPrefeitura {
 
     public boolean isPopUpApenasUmaVez() { return popUpApenasUmaVez; }
     public void setPopUpApenasUmaVez(boolean popUpApenasUmaVez) { this.popUpApenasUmaVez = popUpApenasUmaVez; }
+
+    public String getImagemPopUp() { return imagemPopUp; }
+    public void setImagemPopUp(String imagemPopUp) { this.imagemPopUp = imagemPopUp; }
 
     public String getTokenTwilio() { return tokenTwilio; }
     public void setTokenTwilio(String tokenTwilio) { this.tokenTwilio = tokenTwilio; }

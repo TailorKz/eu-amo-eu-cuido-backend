@@ -13,8 +13,18 @@ public class Setor {
     private String nome;
     private String icone;
 
-    // Coluna para identificar de qual cidade é este setor
+    // Link externo opcional. Quando preenchido, o botao do setor no app abre
+    // este link em vez de iniciar uma nova solicitacao.
+    private String link;
+
+    // Coluna para identificar de qual cidade Ǹ este setor
     private String cidade;
+
+    // Posicao do setor na lista exibida no app. Antes a ordem vinha do ID
+    // (ordem de insercao), o que nao permitia reordenar pelo painel.
+    // Nullable de proposito: setores ja gravados ficam com ordem nula e sao
+    // listados no fim, sem quebrar o app publicado.
+    private Integer ordem;
 
     public Setor() {}
 
@@ -34,6 +44,12 @@ public class Setor {
     public String getIcone() { return icone; }
     public void setIcone(String icone) { this.icone = icone; }
 
+    public String getLink() { return link; }
+    public void setLink(String link) { this.link = link; }
+
     public String getCidade() { return cidade; }
     public void setCidade(String cidade) { this.cidade = cidade; }
+
+    public Integer getOrdem() { return ordem; }
+    public void setOrdem(Integer ordem) { this.ordem = ordem; }
 }

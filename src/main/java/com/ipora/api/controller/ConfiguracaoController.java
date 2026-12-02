@@ -1,10 +1,12 @@
 package com.ipora.api.controller;
 
+import com.ipora.api.config.Perfis;
 import com.ipora.api.domain.Cidadao;
 import com.ipora.api.domain.ConfiguracaoPrefeitura;
 import com.ipora.api.repository.ConfiguracaoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +26,19 @@ public class ConfiguracaoController {
     @Autowired
     private com.ipora.api.service.ExpoNotificationService expoNotificationService;
 
+    /**
+     * ISOLAMENTO DE TENANT: libera a escrita/alerta somente para o SUPER_ADMIN
+     * ou para a equipe da propria cidade. Impede que um gestor altere a
+     * configuracao (ou dispare alerta) de outro municipio.
+     */
+    private boolean podeAlterarConfiguracaoDe(String cidade) {
+        if ("SUPER_ADMIN".equals(com.ipora.api.config.UsuarioAtual.perfil())) {
+            return true;
+        }
+        return com.ipora.api.config.UsuarioAtual.mesmaCidade(
+                com.ipora.api.config.UsuarioAtual.cidade(), cidade);
+    }
+
     @GetMapping
     public ResponseEntity<ConfiguracaoPrefeitura> obterConfiguracao(@RequestParam String cidade) {
         Optional<ConfiguracaoPrefeitura> configOpt = repository.findByCidade(cidade);
@@ -39,6 +54,7 @@ public class ConfiguracaoController {
             configPadrao.setPopUpApenasUmaVez(true);
             configPadrao.setTituloPopUp("Bem-vindo a " + cidade + "!");
             configPadrao.setMensagemPopUp("Mantenha a nossa cidade limpa.");
+            configPadrao.setImagemPopUp("");
             configPadrao.setImagemFundoLogin("");
             configPadrao.setLatitudeCentro(-26.9877);
             configPadrao.setLongitudeCentro(-53.5350);
@@ -50,10 +66,18 @@ public class ConfiguracaoController {
         return ResponseEntity.ok(configOpt.get());
     }
 
+    // Escrita de configuracao: so o painel usa. O app so faz GET.
+    @PreAuthorize(Perfis.EQUIPE)
     @PutMapping
     public ResponseEntity<ConfiguracaoPrefeitura> atualizarConfiguracao(
             @RequestParam String cidade,
             @RequestBody ConfiguracaoPrefeitura dados) {
+
+        // ISOLAMENTO DE TENANT: impede que um gestor de uma cidade altere a
+        // configuracao de outra. SUPER_ADMIN passa (implanta novas cidades).
+        if (!podeAlterarConfiguracaoDe(cidade)) {
+            return ResponseEntity.status(403).build();
+        }
 
         // 1. Procura a configuração. Se não existir (nova cidade), cria uma nova instância
         ConfiguracaoPrefeitura config = repository.findByCidade(cidade)
@@ -71,17 +95,25 @@ public class ConfiguracaoController {
         config.setMensagemPopUp(dados.getMensagemPopUp());
         config.setPopUpAtivo(dados.isPopUpAtivo());
         config.setPopUpApenasUmaVez(dados.isPopUpApenasUmaVez());
+        config.setImagemPopUp(dados.getImagemPopUp());
 
         // 3. Salva no banco de dados. Se era nova, o JPA faz INSERT. Se já existia, faz UPDATE.
         return ResponseEntity.ok(repository.save(config));
     }
 
-    // ROTA DE ALERTA
+    // Dispara push para TODOS os cidadaos da cidade: nunca pode ser usado por cidadao.
+    @PreAuthorize(Perfis.EQUIPE)
     @PostMapping("/enviar-alerta")
     public ResponseEntity<String> enviarAlertaGeral(
             @RequestParam String titulo,
             @RequestParam String mensagem,
             @RequestParam String cidade) {
+
+        // ISOLAMENTO DE TENANT: um gestor nao pode disparar alerta para outra
+        // cidade. SUPER_ADMIN passa (acesso total).
+        if (!podeAlterarConfiguracaoDe(cidade)) {
+            return ResponseEntity.status(403).build();
+        }
 
         List<Cidadao> todosCidadaos = cidadaoRepository.findByCidade(cidade);
 

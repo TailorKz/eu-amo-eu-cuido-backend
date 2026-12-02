@@ -1,5 +1,7 @@
 package com.ipora.api.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -14,6 +16,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class ExpoNotificationService {
+    private static final Logger log = LoggerFactory.getLogger(ExpoNotificationService.class);
+
     private final String EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
     public void enviarNotificacao(List<String> pushTokens, String titulo, String mensagem) {
@@ -42,7 +46,9 @@ public class ExpoNotificationService {
         try {
             restTemplate.postForObject(EXPO_PUSH_URL, request, String.class);
         } catch (Exception e) {
-            System.out.println("Erro ao enviar push: " + e.getMessage());
+            // Log estruturado em vez de System.out (que ia para o stdout e
+            // misturava diagnostico com segredos/telefones em producao).
+            log.error("Erro ao enviar push para o Expo: {}", e.getMessage(), e);
         }
     }
 }

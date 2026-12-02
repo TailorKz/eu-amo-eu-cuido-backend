@@ -1,5 +1,6 @@
 package com.ipora.api.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -25,6 +26,11 @@ public class Cidadao {
     @Column(nullable = false)
     private String telefone;
 
+    // WRITE_ONLY, e nao @JsonIgnore: bloqueia a saida do hash BCrypt em
+    // respostas JSON, mas CONTINUA lendo a senha nos @RequestBody.
+    // Com @JsonIgnore o Jackson ignorava o campo tambem na desserializacao e
+    // `senha` chegava null em /login e /cadastrar, quebrando o acesso.
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String senha;
 
 
@@ -50,6 +56,19 @@ public class Cidadao {
     private String pushToken;
 
     private Boolean bloqueado = false;
+
+    // ==========================================
+    // ACEITE DE TERMOS DE USO E POLÍTICA DE PRIVACIDADE
+    // ==========================================
+    // Registra a prova do aceite: quem aceitou, quando, qual versão e de qual IP.
+
+    private Boolean termosAceito = false;
+
+    private LocalDateTime dataAceiteTermos;
+
+    private String versaoTermos;
+
+    private String ipAceiteTermos;
 
     public Boolean getBloqueado() { return bloqueado; }
     public void setBloqueado(Boolean bloqueado) { this.bloqueado = bloqueado; }
