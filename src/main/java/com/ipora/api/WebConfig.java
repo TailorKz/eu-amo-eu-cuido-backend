@@ -15,6 +15,7 @@ public class WebConfig implements WebMvcConfigurer {
     public WebConfig(
             @Value("${app.cors.origins:"
                     + "https://app-euamoeucuido.com.br,"
+                    + "https://*.app-euamoeucuido.com.br,"
                     + "http://localhost:5173,"
                     + "http://localhost:8081}")
             String allowedOrigins) {
