@@ -78,6 +78,7 @@ public class SecurityConfig {
 
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login-otp/validar-usuario").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login-otp/solicitar").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login-otp/validar").permitAll()
 

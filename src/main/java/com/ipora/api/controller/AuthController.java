@@ -1,5 +1,6 @@
 package com.ipora.api.controller;
 
+import com.ipora.api.config.Perfis;
 import com.ipora.api.config.UsuarioAtual;
 import com.ipora.api.domain.CanalNotificacao;
 import com.ipora.api.domain.Cidadao;
@@ -75,6 +76,11 @@ public class AuthController {
     private final Map<String, OtpLogin> cacheOtpLogin = new ConcurrentHashMap<>();
     private final Map<String, Bucket> cacheRateLimitLoginOtp = new ConcurrentHashMap<>();
     private final Map<String, Bucket> cacheRateLimitLoginOtpValidacao = new ConcurrentHashMap<>();
+    private final Map<String, Bucket> cacheRateLimitValidarUsuarioPreOtp = new ConcurrentHashMap<>();
+
+    // Perfis com acesso ao painel administrativo (comparados com Perfis.normalizar).
+    private static final java.util.Set<String> PERFIS_PAINEL = java.util.Set.of(
+            "FUNCIONARIO", "GESTOR_SETOR", "SUPER_ADMIN", "VEREADOR", "PREFEITO");
 
     public AuthController(
             CidadaoRepository cidadaoRepository,
@@ -162,6 +168,42 @@ public class AuthController {
     }
 
     /**
+     * Validacao previa, antes de enviar o OTP de login: confirma que o usuario
+     * existe, nao esta bloqueado e tem perfil de painel. Nao envia nada.
+     * Publico (sem autenticacao). Usa o mesmo limite do {@code /solicitar}.
+     */
+    @PostMapping("/login-otp/validar-usuario")
+    public ResponseEntity<?> validarUsuarioPreOtp(@Valid @RequestBody LoginOtpSolicitarRequest corpo) {
+
+        String telefone = corpo.getTelefone();
+        String cidade = corpo.getCidade();
+
+        // Rate limit: 3 por hora por telefone (mesma configuracao do /solicitar,
+        // mas com bucket proprio para nao consumir as tentativas de envio do OTP).
+        Bucket bucket = cacheRateLimitValidarUsuarioPreOtp.computeIfAbsent(telefone, k -> criarBucketLoginOtp());
+        if (!bucket.tryConsume(1)) {
+            return ResponseEntity.status(429).body("Muitas tentativas. Aguarde 1 hora para tentar de novo.");
+        }
+
+        var cidadaoOpt = cidadaoRepository.findByTelefoneAndCidade(telefone, cidade);
+        if (cidadaoOpt.isEmpty()) {
+            return ResponseEntity.status(404).body("Número não encontrado nesta cidade");
+        }
+
+        Cidadao cidadao = cidadaoOpt.get();
+        if (Boolean.TRUE.equals(cidadao.getBloqueado())) {
+            return ResponseEntity.status(403).body("Usuário bloqueado. Contate o administrador.");
+        }
+
+        String perfil = Perfis.normalizar(cidadao.getPerfil());
+        if (!PERFIS_PAINEL.contains(perfil)) {
+            return ResponseEntity.status(403).body("Este número não tem acesso ao painel administrativo.");
+        }
+
+        return ResponseEntity.ok().build();
+    }
+
+    /**
      * Solicita o envio do OTP para login sem senha. O codigo fica guardado em
      * memoria com expiracao de 10 minutos e NAO e devolvido no corpo da resposta.
      */
@@ -179,7 +221,8 @@ public class AuthController {
 
         var cidadaoOpt = cidadaoRepository.findByTelefoneAndCidade(telefone, cidade);
         if (cidadaoOpt.isEmpty()) {
-            return ResponseEntity.status(404).body("Não encontramos uma conta com este número na sua cidade.");
+            // Anti-enumeracao: responde como se tivesse enviado, mas nao envia nada.
+            return ResponseEntity.ok().build();
         }
 
         Cidadao cidadao = cidadaoOpt.get();
@@ -234,7 +277,8 @@ public class AuthController {
 
         var cidadaoOpt = cidadaoRepository.findByTelefoneAndCidade(telefone, cidade);
         if (cidadaoOpt.isEmpty()) {
-            return ResponseEntity.status(401).body("Usuário não encontrado.");
+            // Anti-enumeracao: mesma mensagem do codigo invalido.
+            return ResponseEntity.status(401).body("Código inválido ou expirado.");
         }
 
         Cidadao cidadao = cidadaoOpt.get();

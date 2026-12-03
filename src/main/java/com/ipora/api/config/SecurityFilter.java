@@ -52,6 +52,7 @@ public class SecurityFilter extends OncePerRequestFilter {
         if ("POST".equalsIgnoreCase(request.getMethod())) {
             String uri = request.getRequestURI();
             return "/api/auth/login".equals(uri) || "/api/auth/refresh".equals(uri)
+                    || "/api/auth/login-otp/validar-usuario".equals(uri)
                     || "/api/auth/login-otp/solicitar".equals(uri)
                     || "/api/auth/login-otp/validar".equals(uri);
         }
