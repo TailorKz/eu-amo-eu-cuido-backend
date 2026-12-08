@@ -17,6 +17,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -103,13 +104,26 @@ public class SecurityConfig {
                 // 403 volta em text/plain, igual ao que os controllers devolviam
                 // antes com ResponseEntity.status(403).body("..."), para nao
                 // alterar o formato consumido pelo painel e pelo app.
-                .exceptionHandling(ex -> ex.accessDeniedHandler(acessoNegado()))
+                // Sem token em endpoint protegido -> 401 (o interceptor do axios trata 401).
+                // Endpoints permitAll continuam acessiveis sem token.
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(naoAutenticado())
+                        .accessDeniedHandler(acessoNegado()))
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
                 // O SecurityFilter autentica o token JWT antes; aqui o ManutencaoFilter
                 // ja enxerga o perfil do usuario no SecurityContext para liberar o SUPER_ADMIN.
                 .addFilterAfter(manutencaoFilter, SecurityFilter.class);
 
         return http.build();
+    }
+
+    @Bean
+    public AuthenticationEntryPoint naoAutenticado() {
+        return (request, response, ex) -> {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"mensagem\":\"Token não encontrado.\"}");
+        };
     }
 
     @Bean
